@@ -2,3 +2,5 @@
 _pycache_/
 .idea/
 *.db
+.env
+.env.example

@@ -1,18 +1,22 @@
 from datetime import datetime
 
-
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-# ------------ Task ----------
+# ---------- Tasks ----------
 
 class TaskCreate(BaseModel):
     """Data the client sends when creating a task."""
     title: str = Field(min_length=1, max_length=100)
     description: str | None = None
     priority: int = Field(default=1, ge=1, le=3)
-    # TEMPORARY: in Lesson 5 (login) this will come from the logged-in user
-    owner_id: int
+
+# ---------- Auth ----------
+
+class Token(BaseModel):
+    """Response of the login endpoint."""
+    access_token: str
+    token_type: str = "bearer"
 
 
 class TaskUpdate(BaseModel):
@@ -38,8 +42,7 @@ class Task(BaseModel):
 
 # ---------- Users ----------
 
-
-class UserCreated(BaseModel):
+class UserCreate(BaseModel):
     """Data the client sends when registering."""
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)

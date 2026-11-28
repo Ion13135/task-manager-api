@@ -1,46 +1,44 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import TaskModel, UserModel
+from app.dependencies import CurrentUser, DbSession
+from app.models import TaskModel
 from app.schemas import Task, TaskCreate, TaskUpdate
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
-# Shortcut type: "a DB session injected by FastAPI"
-DbSession = Annotated[Session, Depends(get_db)]
 
-
-def get_task_or_404(db: Session, task_id: int) -> TaskModel:
-    """Return the task or raise a 404 error if it does not exist."""
-    task = db.get(TaskModel, task_id)
+def get_own_task_or_404(db: DbSession, task_id: int, user_id: int) -> TaskModel:
+    """Return the task only if it belongs to the user, otherwise 404."""
+    task = db.scalar(
+        select(TaskModel).where(TaskModel.id == task_id, TaskModel.owner_id == user_id)
+    )
     if task is None:
+        # 404 (not 403) so we don't reveal that someone else's task exists
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     return task
 
 
 @router.get("/", response_model=list[Task])
-def list_tasks(db: DbSession, completed: bool | None = None,skip:int = 0, limit:int = 10):
-    """Return all tasks, optionally filtered by completion status."""
-    query = select(TaskModel).order_by(TaskModel.id)
+def list_tasks(
+    db: DbSession,
+    current_user: CurrentUser,
+    completed: bool | None = None,
+    skip: int = 0,
+    limit: int = 10,
+):
+    """Return the current user's tasks (filter + pagination)."""
+    query = select(TaskModel).where(TaskModel.owner_id == current_user.id)
     if completed is not None:
         query = query.where(TaskModel.completed == completed)
-    query = query.offset(skip).limit(limit)
-
+    query = query.order_by(TaskModel.id).offset(skip).limit(limit)
     return db.scalars(query).all()
 
 
 @router.post("/", response_model=Task, status_code=status.HTTP_201_CREATED)
-def create_task(data: TaskCreate, db: DbSession):
-    """Create a new task for an existing user."""
-    owner = db.get(UserModel, data.owner_id)
-    if owner is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Owner not found")
-
-    task = TaskModel(**data.model_dump())
+def create_task(data: TaskCreate, db: DbSession, current_user: CurrentUser):
+    """Create a task owned by the logged-in user."""
+    task = TaskModel(**data.model_dump(), owner_id=current_user.id)
     db.add(task)
     db.commit()
     db.refresh(task)
@@ -48,15 +46,15 @@ def create_task(data: TaskCreate, db: DbSession):
 
 
 @router.get("/{task_id}", response_model=Task)
-def get_task(task_id: int, db: DbSession):
-    """Return a single task by id."""
-    return get_task_or_404(db, task_id)
+def get_task(task_id: int, db: DbSession, current_user: CurrentUser):
+    """Return one of the current user's tasks."""
+    return get_own_task_or_404(db, task_id, current_user.id)
 
 
 @router.patch("/{task_id}", response_model=Task)
-def update_task(task_id: int, data: TaskUpdate, db: DbSession):
-    """Partially update a task (only the fields sent by the client)."""
-    task = get_task_or_404(db, task_id)
+def update_task(task_id: int, data: TaskUpdate, db: DbSession, current_user: CurrentUser):
+    """Partially update one of the current user's tasks."""
+    task = get_own_task_or_404(db, task_id, current_user.id)
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(task, field, value)
     db.commit()
@@ -65,8 +63,8 @@ def update_task(task_id: int, data: TaskUpdate, db: DbSession):
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(task_id: int, db: DbSession):
-    """Delete a task."""
-    task = get_task_or_404(db, task_id)
+def delete_task(task_id: int, db: DbSession, current_user: CurrentUser):
+    """Delete one of the current user's tasks."""
+    task = get_own_task_or_404(db, task_id, current_user.id)
     db.delete(task)
     db.commit()
