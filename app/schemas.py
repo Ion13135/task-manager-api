@@ -10,6 +10,7 @@ class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str | None = None
     priority: int = Field(default=1, ge=1, le=3)
+    due_date: datetime | None = None
 
 # ---------- Auth ----------
 
@@ -25,6 +26,7 @@ class TaskUpdate(BaseModel):
     description: str | None = None
     completed: bool | None = None
     priority: int | None = Field(default=None, ge=1, le=3)
+    due_date: datetime | None = None
 
 
 class Task(BaseModel):
@@ -38,6 +40,7 @@ class Task(BaseModel):
     priority: int = 1
     created_at: datetime
     owner_id: int
+    due_date: datetime | None = None
 
 
 # ---------- Users ----------

@@ -1,12 +1,7 @@
 from fastapi import FastAPI
-
-from app import models  # noqa: F401  (import needed so tables are registered)
-from app.database import Base, engine
 from app.routers import auth, tasks, users
 
-Base.metadata.create_all(bind=engine)
-
-app = FastAPI(title="Task Manager API", version="0.5.0")
+app = FastAPI(title="Task Manager API", version="0.6.0")
 
 app.include_router(auth.router)
 app.include_router(users.router)

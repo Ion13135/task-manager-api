@@ -37,6 +37,7 @@ class TaskModel(Base):
     completed: Mapped[bool] = mapped_column(default=False)
     priority: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    due_date: Mapped[datetime | None] =mapped_column(DateTime(timezone=True), nullable=True )
 
     # Foreign key: every task belongs to exactly one user
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))

@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
@@ -8,7 +10,7 @@ from app.schemas import Task, TaskCreate, TaskUpdate
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
-def get_own_task_or_404(db: DbSession, task_id: int, user_id: int) -> TaskModel:
+def get_own_task_or_404(db: DbSession, task_id: int, user_id: int) -> Any | None:
     """Return the task only if it belongs to the user, otherwise 404."""
     task = db.scalar(
         select(TaskModel).where(TaskModel.id == task_id, TaskModel.owner_id == user_id)
